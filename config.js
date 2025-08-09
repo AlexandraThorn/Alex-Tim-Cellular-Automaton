@@ -217,6 +217,22 @@ elements = {
         },
     },
 
+    'stone': {
+        textFgColor: 'black',
+        textBgColor: 'gray',
+        draw: function(data, px, py) {
+            drawSolid('gray', px, py);
+        },
+        act: function(me) {
+            // Just fall straight down if possible.
+            const below = look(me.pos, south);
+            if (below.data.type == 'air') {
+                swap(me.pos, below.pos);
+                return;
+            }
+        },
+    },
+
     'rabbit': {
         textFgColor: 'black',
         textBgColor: 'pink',
