@@ -45,6 +45,22 @@ elements = {
         hidden: true,
     },
 
+    'genesis': {
+        draw: function(data, px, py) {
+            drawSolid('magenta', px, py);
+        },
+        act: function(me) {
+            const onBottom = look(me.pos, south).data.type == 'edge';
+            const onLeft = look(me.pos, west).data.type == 'edge';
+            if (onBottom && onLeft) {
+                set(me.pos, make('crawlgen0'));
+            } else {
+                set(me.pos, make('air'));
+            }
+        },
+        hidden: true,
+    },
+
     'air': {
         textFgColor: 'black',
         textBgColor: 'white',
@@ -53,118 +69,80 @@ elements = {
         },
     },
 
-    'sand': {
-        textFgColor: '#cc0',
-        textBgColor: 'black',
+    'crawlgen0': {
         draw: function(data, px, py) {
-            drawSolid('#cc0', px, py);
+            drawSolid('red', px, py);
         },
         act: function(me) {
-            // Just fall straight down if possible.
-            const below = look(me.pos, south);
-            if (below.data.type == 'air') {
-                swap(me.pos, below.pos);
-                return;
-            }
-
-            // Otherwise, see if it can slide diagonally.
-            var r = randomHorizontal();
-            const se = look(me.pos, r(southeast));
-            if (se.data.type == 'air') {
-                swap(me.pos, se.pos);
-                return;
-            }
+            set(look(me.pos, north).pos, make('crawler-fast-up'));
+            set(me.pos, make('crawler-slow'));
         },
+        hidden: true,
     },
 
-    'carrot': {
-        textFgColor: '#fa0',
-        textBgColor: 'black',
+    'crawler-slow': {
         draw: function(data, px, py) {
-            drawSolid('#fa0', px, py);
+            drawSolid('darkgreen', px, py);
         },
         act: function(me) {
-            // Just fall straight down if possible.
-            const below = look(me.pos, south);
-            if (below.data.type == 'air') {
-                swap(me.pos, below.pos);
-                return;
-            }
-
-            // Otherwise, see if it can slide diagonally.
-            var r = randomHorizontal();
-            const se = look(me.pos, r(southeast));
-            if (se.data.type == 'air') {
-                swap(me.pos, se.pos);
-                return;
+            const up = look(me.pos, north);
+            if (up.data.type == 'air') {
+                if (Math.random() < 0.333) {
+                    swap(me.pos, up.pos);
+                }
+            } else if (up.data.type == 'crawler-fast-return') {
+                set(up.pos, make('air'));
+                set(me.pos, make('wall-horiz'));
             }
         },
+        hidden: true,
     },
 
-    'rabbit': {
-        textFgColor: 'black',
-        textBgColor: 'pink',
+    'crawler-fast-up': {
         draw: function(data, px, py) {
-            drawSolid('pink', px, py);
+            drawSolid('lightgreen', px, py);
         },
         act: function(me) {
-            // Rabbits fall down in air
+            const up = look(me.pos, north);
+            if (up.data.type == 'air') {
+                swap(me.pos, up.pos);
+            } else if (up.data.type == 'edge') {
+                me.data.type = 'crawler-fast-return';
+            }
+        },
+        hidden: true,
+    },
+
+    'crawler-fast-return': {
+        draw: function(data, px, py) {
+            drawSolid('red', px, py);
+        },
+        act: function(me) {
             const down = look(me.pos, south);
             if (down.data.type == 'air') {
                 swap(me.pos, down.pos);
-                return;
-            }
-
-            function consume(cell) {
-                set(cell.pos, {type: 'air'});
-                swap(me.pos, cell.pos);
-            }
-
-            // Check left and right for carrots first
-            for (const r of randomHorizontalAll()) {
-                const side = look(me.pos, r(east));
-                if (side.data.type == 'carrot') {
-                    return consume(side);
-                }
-            }
-
-            // Check above and below for carrots
-            if (down.data.type == 'carrot') {
-                return consume(down);
-            }
-            const up = look(me.pos, north);
-            if (up.data.type == 'carrot') {
-                return consume(up);
-            }
-
-            // Still no carrots? Maybe walk around.
-            const lr = randomHorizontal();
-            const side = look(me.pos, lr(east));
-            if (side.data.type == 'air') {
-                swap(me.pos, side.pos);
-                return;
-            }
-            // Can hop up a little too.
-            const upside = look(me.pos, lr(northeast));
-            if (upside.data.type == 'air') {
-                swap(me.pos, upside.pos);
-                return;
-            }
-
-            // Trapped under sand? Can dig out, slowly.
-            if (up.data.type == 'sand' && Math.random() < 0.4) {
-                swap(me.pos, up.pos);
-                return;
-            }
-            if (upside.data.type == 'sand' && Math.random() < 0.2) {
-                swap(me.pos, upside.pos);
-                return;
             }
         },
+        hidden: true,
+    },
+
+    'wall-horiz': {
+        draw: function(data, px, py) {
+            drawSolid('#666', px, py);
+        },
+        act: function(me) {
+            // Spread horizontally
+            const r = randomHorizontal();
+            const other = look(me.pos, r(east));
+            if (other.data.type == 'air') {
+                set(other.pos, make('wall-horiz'));
+            }
+        },
+        hidden: true,
     },
 };
 
 // This is the element to use when clearing the world (or initializing it).
-clearElement = 'air';
+clearElement = 'genesis';
 // This is the element to have selected for drawing, by default.
-defaultSelection = 'sand';
+defaultSelection = 'air';
