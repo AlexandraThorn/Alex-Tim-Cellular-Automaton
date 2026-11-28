@@ -44,6 +44,9 @@ const canvas = document.getElementById("world");
 // Interface for drawing on the canvas.
 const ctx = canvas.getContext('2d');
 
+// The error display area
+const errorDisp = document.getElementById('error');
+
 
 // ==== World settings ==== //
 
@@ -267,6 +270,26 @@ function precomputeVisitOrders() {
 
 // ==== Core loop ==== //
 
+// Handle on the world-updating loop. (setInterval/clearInterval).
+let runner = null;
+// Milliseconds between iterations.
+let tickMillis = undefined;
+
+// Did the world ever get initialized, even once?
+let worldInitialized = false;
+// Whether some elemental code has thrown an error.
+let elementError = true; // until first load
+
+function setElementError(estr) {
+    elementError = true;
+    errorDisp.textContent = estr;
+}
+
+function clearElementError() {
+    elementError = false;
+    errorDisp.textContent = "";
+}
+
 // Let a single cell take its actions.
 function stepCell(pos) {
     const [x, y] = pos;
@@ -282,15 +305,22 @@ function stepCell(pos) {
 
 // Walk over all positions in the world and update them, in some order.
 function updateWorld() {
+    if (!worldInitialized) {
+        // This might happen if the elements file is buggy.
+        return false;
+    }
+
     // Pick a random visit order (list of positions) and walk it,
     // updating those positions.
-    pickRandom(visitOrders).forEach(stepCell);
+    try {
+        pickRandom(visitOrders).forEach(stepCell);
+    } catch (e) {
+        setElementError(e);
+        clearInterval(runner);
+        console.log("Stopped world due to error.");
+        throw e;
+    }
 }
-
-// Handle on the world-updating loop. (setInterval/clearInterval).
-let runner = null;
-// Milliseconds between iterations.
-let tickMillis = undefined;
 
 // Toggle between running/paused.
 function togglePlayPause() {
@@ -418,23 +448,44 @@ function updateElementSelector() {
 }
 
 // Called after config has been reloaded, to redraw world and update UI.
-function onReloadConfig() {
-    // This duplicates initializeStage1 due to a bootstrapping issue.
+function onReloadConfig(loadSucceeded) {
+    if (!loadSucceeded) return;
+
     updateElementSelector();
+    clearElementError();
+    if (!worldInitialized) {
+        recreateWorld();
+    }
     redrawWorld();
 }
 
-// Run config.js and call the callback when that's done
+// Run config.js and call the callback when that's done.
+//
+// The callback takes args `(loadSucceeded)` indicating whether a new
+// set of elements was successfully loaded.
 function loadConfig(onLoad) {
+    if (elements) {
+        elements.beingReplaced = true;
+    }
+
     const s = document.createElement('script');
     s.id = "config-loader";
     s.src = "config.js?cache-bust=" + new Date().getTime();
-    s.addEventListener('load', onLoad);
+    // script 'load' event fires even if there's a JS error.  We'll
+    // not check for 'error' event as it's not a likely occurrence.
+    s.addEventListener('load', (evt) => {
+        if (!elements || elements.beingReplaced) {
+            setElementError("Failed to load elements config (check console)");
+            onLoad(false);
+        } else {
+            onLoad(true);
+        }
+    });
     document.body.append(s);
     document.body.removeChild(s);
 }
 
-// Reload config
+// Reload config (on user request)
 function reloadConfig() {
     loadConfig(onReloadConfig);
 }
@@ -444,9 +495,9 @@ function reloadConfig() {
 
 // Load configuration so we can finish doing UI setup, world creation, etc.
 function initializeStage1() {
-    loadConfig(() => {
+    loadConfig((loadSucceeded) => {
         initializeStage2();
-        onReloadConfig();
+        onReloadConfig(loadSucceeded);
     });
 }
 
@@ -455,22 +506,30 @@ function recreateWorld() {
     canvas.width = cols * cellSize;
     canvas.height = rows * cellSize;
 
-    for (var x = 0; x < cols; x++) {
-        const row = world[x] = Array(rows);
-        for (var y = 0; y < rows; y++) {
-            set([x, y], make(clearElement));
-        }
+    if (!elements) {
+        setElementError("Could not load elements config (check console)");
+        return;
     }
+
+    try {
+        for (var x = 0; x < cols; x++) {
+            const row = world[x] = Array(rows);
+            for (var y = 0; y < rows; y++) {
+                set([x, y], make(clearElement));
+            }
+        }
+    } catch (e) {
+        setElementError(e);
+        throw e;
+    }
+
+    worldInitialized = true;
 }
 
 
 // Set up UI, add listeners, create world, start event loop. Config is loaded
 // by this point.
 function initializeStage2() {
-
-    // ==== Create world ==== //
-
-    recreateWorld();
 
     // ==== Attach listeners ==== //
 
@@ -484,6 +543,7 @@ function initializeStage2() {
     // Clicking on the canvas allows drawing or stepping
     canvas.addEventListener('click', evt => {
         if (evt.target != canvas) return;
+        if (elementError) return;
 
         const pos = canvasToPos(evt);
         if (isStepping) {
@@ -498,9 +558,12 @@ function initializeStage2() {
         if (evt.target != canvas) return;
 
         const pos = canvasToPos(evt);
-        inspectorNode.textContent = `${pos[0]}, ${pos[1]}: ` + JSON.stringify(get(pos).data);
+        if (worldInitialized) {
+            inspectorNode.textContent = `${pos[0]}, ${pos[1]}: ` + JSON.stringify(get(pos).data);
+        }
 
-        if (isStepping) return;
+        // Maybe dragging?
+        if (isStepping || elementError) return;
         if ((evt.buttons & 1) == 0) return; // only left/main button
         set(pos, make(selectedElementType));
     });
@@ -546,6 +609,10 @@ function initializeStage2() {
     });
 
     // ==== Start ==== //
+
+    // This may throw errors, so place it after all of the DOM/event
+    // init (but of course before we try to start running).
+    recreateWorld();
 
     updateSpeed();
     togglePlayPause();
