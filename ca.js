@@ -88,6 +88,14 @@ var southwest = [-1, +1];
 var south =     [ 0, +1];
 var southeast = [+1, +1];
 
+function oppositeDir(dir) {
+    return [-dir[0], -dir[1]];
+}
+
+function dirsEqual(dir1, dir2) {
+    return (dir1[0] === dir2[0]) && (dir1[1] === dir2[1]);
+}
+
 // Rotations and reflections.
 //
 // In your updater, write `const r = randomHorizontal()` to get a random
