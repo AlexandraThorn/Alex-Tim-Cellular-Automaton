@@ -261,7 +261,7 @@ var visitOrders = precomputeVisitOrders();
 // Precompute a handful of randomized orderings of all cell positions.
 function precomputeVisitOrders() {
     const all = allPositions();
-    return Array.from(new Array(10), _ => shuffled(all));
+    return Array.from(new Array(100), _ => shuffled(all));
 }
 
 
