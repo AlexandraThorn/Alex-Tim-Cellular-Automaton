@@ -9,6 +9,23 @@ function drawSolid(color, px, py) {
     ctx.fillRect(px, py, cellSize, cellSize);
 }
 
+// Check if this is a corner.
+//
+// If two directions are wallTypes, return array of those two. Else, undefined.
+function checkCorner(pos, wallTypes) {
+    const wallDirs = [north, east, south, west].filter(function(lookDir) {
+        const found = look(pos, lookDir);
+        return wallTypes.includes(found.data.type);
+    });
+    if (wallDirs.length == 2) {
+        if (dirsEqual(wallDirs[0], oppositeDir(wallDirs[1]))) {
+            // Not a corner, we're between two walls
+        } else {
+            return wallDirs;
+        }
+    }
+}
+
 // All known element types.
 //
 // Functions:
@@ -45,126 +62,108 @@ elements = {
         hidden: true,
     },
 
+    // Becomes crawlers if at a corner. Can be given a `wait`
+    // countdown before activation.
+    'genesis': {
+        init: function(me) {
+            me.data.wait = 0;
+        },
+        draw: function(data, px, py) {
+            drawSolid('magenta', px, py);
+        },
+        act: function(me) {
+            if (me.data.wait > 0) {
+                me.data.wait -= 1;
+                return;
+            }
+
+            const wallDirs = checkCorner(me.pos, ['edge', 'wall']);
+            if (wallDirs) {
+                for (const wallDir of wallDirs) {
+                    const crawlDir = oppositeDir(wallDir);
+                    set(follow(me.pos, crawlDir), {type: 'crawler', dir: crawlDir});
+                }
+            }
+
+            // Destroy self... but air will quickly create a fresh
+            // genesis cell here.
+            set(me.pos, make('air'));
+        },
+        hidden: true,
+    },
+
     'air': {
         textFgColor: 'black',
         textBgColor: 'white',
         draw: function(data, px, py) {
             drawSolid('white', px, py);
         },
+        act: function(me) {
+            // If a new corner has appeared, spawn a genesis (with a countdown).
+            const wallDirs = checkCorner(me.pos, ['edge', 'wall']);
+            if (wallDirs) {
+                const wait = 100 + Math.random() * 20;
+                set(me.pos, {type: 'genesis', wait: wait});
+            }
+        },
     },
 
-    'sand': {
-        textFgColor: '#cc0',
+    // Expected to be initialized with {dir: direction}
+    'crawler': {
+        textFgColor: 'red',
         textBgColor: 'black',
         draw: function(data, px, py) {
-            drawSolid('#cc0', px, py);
+            drawSolid('red', px, py);
         },
         act: function(me) {
-            // Just fall straight down if possible.
-            const below = look(me.pos, south);
-            if (below.data.type == 'air') {
-                swap(me.pos, below.pos);
+            const forward = look(me.pos, me.data.dir);
+
+            // Walk forward, if possible
+            if (forward.data.type == 'air') {
+                swap(me.pos, forward.pos);
                 return;
             }
 
-            // Otherwise, see if it can slide diagonally.
-            var r = randomHorizontal();
-            const se = look(me.pos, r(southeast));
-            if (se.data.type == 'air') {
-                swap(me.pos, se.pos);
-                return;
-            }
-        },
-    },
-
-    'carrot': {
-        textFgColor: '#fa0',
-        textBgColor: 'black',
-        draw: function(data, px, py) {
-            drawSolid('#fa0', px, py);
-        },
-        act: function(me) {
-            // Just fall straight down if possible.
-            const below = look(me.pos, south);
-            if (below.data.type == 'air') {
-                swap(me.pos, below.pos);
-                return;
-            }
-
-            // Otherwise, see if it can slide diagonally.
-            var r = randomHorizontal();
-            const se = look(me.pos, r(southeast));
-            if (se.data.type == 'air') {
-                swap(me.pos, se.pos);
-                return;
-            }
-        },
-    },
-
-    'rabbit': {
-        textFgColor: 'black',
-        textBgColor: 'pink',
-        draw: function(data, px, py) {
-            drawSolid('pink', px, py);
-        },
-        act: function(me) {
-            // Rabbits fall down in air
-            const down = look(me.pos, south);
-            if (down.data.type == 'air') {
-                swap(me.pos, down.pos);
-                return;
-            }
-
-            function consume(cell) {
-                set(cell.pos, {type: 'air'});
-                swap(me.pos, cell.pos);
-            }
-
-            // Check left and right for carrots first
-            for (const r of randomHorizontalAll()) {
-                const side = look(me.pos, r(east));
-                if (side.data.type == 'carrot') {
-                    return consume(side);
+            // If we meet an opposing crawler, create an orthogonal wall
+            if (forward.data.type == 'crawler') {
+                // Is it opposing?
+                const isOpposing = (me.data.dir[0] == -forward.data.dir[0])
+                      && (me.data.dir[1] == -forward.data.dir[1]);
+                if (isOpposing) {
+                    set(forward.pos, make('air'));
+                    // Wall goes in orthogonal direction
+                    set(me.pos, {type: 'wall', dir: [me.data.dir[1], me.data.dir[0]]});
                 }
-            }
-
-            // Check above and below for carrots
-            if (down.data.type == 'carrot') {
-                return consume(down);
-            }
-            const up = look(me.pos, north);
-            if (up.data.type == 'carrot') {
-                return consume(up);
-            }
-
-            // Still no carrots? Maybe walk around.
-            const lr = randomHorizontal();
-            const side = look(me.pos, lr(east));
-            if (side.data.type == 'air') {
-                swap(me.pos, side.pos);
-                return;
-            }
-            // Can hop up a little too.
-            const upside = look(me.pos, lr(northeast));
-            if (upside.data.type == 'air') {
-                swap(me.pos, upside.pos);
-                return;
-            }
-
-            // Trapped under sand? Can dig out, slowly.
-            if (up.data.type == 'sand' && Math.random() < 0.4) {
-                swap(me.pos, up.pos);
-                return;
-            }
-            if (upside.data.type == 'sand' && Math.random() < 0.2) {
-                swap(me.pos, upside.pos);
-                return;
+            } else if (forward.data.type != 'air') {
+                // Ran into something else! Something's wrong, destroy self.
+                set(me.pos, make('air'));
             }
         },
+        hidden: true, // can't be placed without a dir value
+    },
+
+    'wall': {
+        textFgColor: 'black',
+        textBgColor: '#aaa',
+        draw: function(data, px, py) {
+            drawSolid('#555', px, py);
+        },
+        act: function(me) {
+            const found = look(me.pos, me.data.dir);
+            if (['wall', 'edge'].includes(found.data.type)) {
+                // We've either reached the end of our growth line or
+                // we were spawned facing the wrong way! Correct for
+                // the latter.
+                me.data.dir = oppositeDir(me.data.dir);
+            } else if (found.data.type == 'air') {
+                set(found.pos, structuredClone(me.data));
+            }
+        },
+        hidden: true, // can't be placed without a dir value
     },
 };
 
 // This is the element to use when clearing the world (or initializing it).
-clearElement = 'air';
+clearElement = 'genesis';
 // This is the element to have selected for drawing, by default.
-defaultSelection = 'sand';
+defaultSelection = 'air';
