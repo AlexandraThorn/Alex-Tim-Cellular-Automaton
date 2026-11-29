@@ -311,13 +311,20 @@ function clearElementError() {
 // Let a single cell take its actions.
 function stepCell(pos) {
     const [x, y] = pos;
-    const data = world[x][y];
-    const element = elements[data.type];
-    if (element) {
-        const act = element['act'];
-        if (act) {
-            act({pos, data});
+    try {
+        const data = world[x][y];
+        const element = elements[data.type];
+        if (element) {
+            const act = element['act'];
+            if (act) {
+                act({pos, data});
+            }
         }
+    } catch (e) {
+        setElementError(`Error at ${x}, ${y}: ${e}`);
+        clearInterval(runner);
+        console.log("Stopped world due to error.");
+        throw e;
     }
 }
 
@@ -330,14 +337,7 @@ function updateWorld() {
 
     // Pick a random visit order (list of positions) and walk it,
     // updating those positions.
-    try {
-        pickRandom(visitOrders).forEach(stepCell);
-    } catch (e) {
-        setElementError(e);
-        clearInterval(runner);
-        console.log("Stopped world due to error.");
-        throw e;
-    }
+    pickRandom(visitOrders).forEach(stepCell);
 }
 
 // Toggle between running/paused.
