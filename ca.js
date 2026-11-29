@@ -92,9 +92,19 @@ function oppositeDir(dir) {
     return [-dir[0], -dir[1]];
 }
 
+function rotateRightDir(dir) {
+    return [-dir[1], dir[0]];
+}
+
+function rotateLeftDir(dir) {
+    return [dir[1], -dir[0]];
+}
+
 function dirsEqual(dir1, dir2) {
     return (dir1[0] === dir2[0]) && (dir1[1] === dir2[1]);
 }
+
+const cardinalDirs = [north, east, south, west];
 
 // Rotations and reflections.
 //
@@ -125,10 +135,10 @@ function randomVerticalAll() { return shuffled(_reflectionsX); }
 // All four rotations by a quarter-turn. Useful for when you're looking at
 // all edge-neighbors or all corner-neighbors.
 const _rotations4 = [
-    function r40(dir) { return dir; },
-    function r41([x, y]) { return [y, -x]; },
-    function r42([x, y]) { return [-x, -y]; },
-    function r43([x, y]) { return [-y, x]; },
+    function identity(dir) { return dir; },
+    rotateRightDir,
+    oppositeDir,
+    rotateLeftDir,
 ];
 function randomRotateQuarter() { return pickRandom(_rotations4); }
 function randomRotateQuarterAll() { return shuffled(_rotations4); }
