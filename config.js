@@ -45,7 +45,7 @@ elements = {
         hidden: true,
     },
 
-    'air': {
+    'empty': {
         textFgColor: 'black',
         textBgColor: 'white',
         draw: function(data, px, py) {
@@ -53,118 +53,53 @@ elements = {
         },
     },
 
-    'sand': {
-        textFgColor: '#cc0',
-        textBgColor: 'black',
-        draw: function(data, px, py) {
-            drawSolid('#cc0', px, py);
-        },
-        act: function(me) {
-            // Just fall straight down if possible.
-            const below = look(me.pos, south);
-            if (below.data.type == 'air') {
-                swap(me.pos, below.pos);
-                return;
-            }
-
-            // Otherwise, see if it can slide diagonally.
-            var r = randomHorizontal();
-            const se = look(me.pos, r(southeast));
-            if (se.data.type == 'air') {
-                swap(me.pos, se.pos);
-                return;
-            }
-        },
-    },
-
-    'carrot': {
-        textFgColor: '#fa0',
-        textBgColor: 'black',
-        draw: function(data, px, py) {
-            drawSolid('#fa0', px, py);
-        },
-        act: function(me) {
-            // Just fall straight down if possible.
-            const below = look(me.pos, south);
-            if (below.data.type == 'air') {
-                swap(me.pos, below.pos);
-                return;
-            }
-
-            // Otherwise, see if it can slide diagonally.
-            var r = randomHorizontal();
-            const se = look(me.pos, r(southeast));
-            if (se.data.type == 'air') {
-                swap(me.pos, se.pos);
-                return;
-            }
-        },
-    },
-
-    'rabbit': {
+    // Doesn't do anything.
+    'medium': {
         textFgColor: 'black',
-        textBgColor: 'pink',
+        textBgColor: '#aaa',
         draw: function(data, px, py) {
-            drawSolid('pink', px, py);
+            drawSolid('#888', px, py);
+        },
+    },
+
+    'pulse-active': {
+        textFgColor: 'black',
+        textBgColor: '#5f5',
+        draw: function(data, px, py) {
+            drawSolid('#5f5', px, py);
         },
         act: function(me) {
-            // Rabbits fall down in air
-            const down = look(me.pos, south);
-            if (down.data.type == 'air') {
-                swap(me.pos, down.pos);
-                return;
-            }
-
-            function consume(cell) {
-                set(cell.pos, {type: 'air'});
-                swap(me.pos, cell.pos);
-            }
-
-            // Check left and right for carrots first
-            for (const r of randomHorizontalAll()) {
-                const side = look(me.pos, r(east));
-                if (side.data.type == 'carrot') {
-                    return consume(side);
+            const r = randomRotateQuarter();
+            const found = look(me.pos, r(north));
+            if (found.data.type == 'medium') {
+                set(found.pos, make('pulse-active'));
+                set(me.pos, make('pulse-dimming'));
+            } else {
+                // If we don't find fresh medium quickly enough, maybe
+                // expire.
+                if (Math.random() < 0.001) {
+                    set(me.pos, make('pulse-dimming'));
                 }
             }
+        },
+    },
 
-            // Check above and below for carrots
-            if (down.data.type == 'carrot') {
-                return consume(down);
-            }
-            const up = look(me.pos, north);
-            if (up.data.type == 'carrot') {
-                return consume(up);
-            }
-
-            // Still no carrots? Maybe walk around.
-            const lr = randomHorizontal();
-            const side = look(me.pos, lr(east));
-            if (side.data.type == 'air') {
-                swap(me.pos, side.pos);
-                return;
-            }
-            // Can hop up a little too.
-            const upside = look(me.pos, lr(northeast));
-            if (upside.data.type == 'air') {
-                swap(me.pos, upside.pos);
-                return;
-            }
-
-            // Trapped under sand? Can dig out, slowly.
-            if (up.data.type == 'sand' && Math.random() < 0.4) {
-                swap(me.pos, up.pos);
-                return;
-            }
-            if (upside.data.type == 'sand' && Math.random() < 0.2) {
-                swap(me.pos, upside.pos);
-                return;
+    'pulse-dimming': {
+        textFgColor: 'black',
+        textBgColor: '#6b6',
+        draw: function(data, px, py) {
+            drawSolid('#8a8', px, py);
+        },
+        act: function(me) {
+            // Slowly fade
+            if (Math.random() < 0.01) {
+                set(me.pos, make('medium'));
             }
         },
     },
 };
 
 // This is the element to use when clearing the world (or initializing it).
-clearElement = 'air';
+clearElement = 'medium';
 // This is the element to have selected for drawing, by default.
-defaultSelection = 'sand';
+defaultSelection = 'pulse-active';
