@@ -45,61 +45,46 @@ elements = {
         hidden: true,
     },
 
-    'empty': {
-        textFgColor: 'black',
-        textBgColor: 'white',
-        draw: function(data, px, py) {
-            drawSolid('white', px, py);
-        },
-    },
-
-    // Doesn't do anything.
-    'medium': {
+    'quiescent': {
         textFgColor: 'black',
         textBgColor: '#aaa',
         draw: function(data, px, py) {
             drawSolid('#888', px, py);
         },
+        act: function(me) {
+            // Become excited if any nearby cell is
+            if (cardinalDirs.some(dir => look(me.pos, dir).data.type == 'excited')) {
+                set(me.pos, make('excited'));
+            }
+        },
     },
 
-    'pulse-active': {
+    'excited': {
         textFgColor: 'black',
         textBgColor: '#5f5',
         draw: function(data, px, py) {
             drawSolid('#5f5', px, py);
         },
         act: function(me) {
-            const r = randomRotateQuarter();
-            const found = look(me.pos, r(north));
-            if (found.data.type == 'medium') {
-                set(found.pos, make('pulse-active'));
-                set(me.pos, make('pulse-dimming'));
-            } else {
-                // If we don't find fresh medium quickly enough, maybe
-                // expire.
-                if (Math.random() < 0.001) {
-                    set(me.pos, make('pulse-dimming'));
-                }
-            }
+            set(me.pos, make('refractory'));
         },
     },
 
-    'pulse-dimming': {
+    'refractory': {
         textFgColor: 'black',
         textBgColor: '#6b6',
         draw: function(data, px, py) {
             drawSolid('#8a8', px, py);
         },
         act: function(me) {
-            // Slowly fade
-            if (Math.random() < 0.01) {
-                set(me.pos, make('medium'));
+            if (Math.random() < 0.1) {
+                set(me.pos, make('quiescent'));
             }
         },
     },
 };
 
 // This is the element to use when clearing the world (or initializing it).
-clearElement = 'medium';
+clearElement = 'quiescent';
 // This is the element to have selected for drawing, by default.
-defaultSelection = 'pulse-active';
+defaultSelection = 'excited';
