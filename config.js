@@ -91,9 +91,6 @@ elements = {
             drawSolid(hsv2rgb(data.h, data.s, data.v), px, py);
         },
         act: function(me) {
-            // Uncomment and reload to erase huegene
-            //set(me.pos, make('air')); return;
-
             // Get a "mutated" version of the property. (Not actually
             // mutating the data structure.)
             function mutatedProperty(data, prop) {
