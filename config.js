@@ -76,63 +76,22 @@ elements = {
         },
     },
 
-    // The basic idea for Huegene comes from Dave Ackley, although this one
-    // works a little differently.
-    'huegene': {
+    'rotahue': {
         textFgColor: 'white',
         textBgColor: 'purple',
         initialize: function(data) {
             data.h = Math.random();
-            data.s = Math.random() * 0.8 + 0.2;
-            data.v = Math.random() * 0.7 + 0.2;
-            data.mut = Math.random()/30;
         },
         draw: function(data, px, py) {
-            drawSolid(hsv2rgb(data.h, data.s, data.v), px, py);
+            drawSolid(hsv2rgb(data.h, 1, 0.5), px, py);
         },
         act: function(me) {
-            // Get a "mutated" version of the property. (Not actually
-            // mutating the data structure.)
-            function mutatedProperty(data, prop) {
-                // Add or subtract, within a range of size data.mut
-                const factor = Math.random() * data.mut - data.mut/2;
-                const modified = data[prop] + factor;
-
-                if (prop == 'h') {
-                    // Allow hue to wrap around
-                    return (modified + 2) % 1;
-                } else {
-                    // Clamp other values to [0, 1]
-                    return Math.min(1, Math.max(0, modified));
-                }
-            }
-
-            // Fields that can be "mutated"
-            const mutables = ["h", "s", "v", "mut"];
-
-            // Make a shallow copy of data with some attributes "mutated".
-            function makeChild(data) {
-                const child = {};
-                for (const [k, v] of Object.entries(data)) {
-                    if (mutables.indexOf(k) > -1) {
-                        child[k] = mutatedProperty(data, k);
-                    } else {
-                        child[k] = v;
-                    }
-                }
-                child.mut = Math.max(0.01, child.mut);
-                return child;
-            }
-
-            // Expand into air, "mutating" slightly.
             var r = randomRotateQuarter();
             const edge = look(me.pos, r(south));
-            // Can't grow if too mutated
-            if (me.data.mut < 0.15) {
-                if (edge.data.type == 'air') {
-                    set(edge.pos, makeChild(me.data));
-                    return;
-                }
+            if (edge.data.type == 'air') {
+                // Hue slowly rotates forward
+                set(edge.pos, {type: 'rotahue', h: me.data.h + 0.005});
+                return;
             }
         },
     },
@@ -141,4 +100,4 @@ elements = {
 // This is the element to use when clearing the world (or initializing it).
 clearElement = 'air';
 // This is the element to have selected for drawing, by default.
-defaultSelection = 'huegene';
+defaultSelection = 'rotahue';
