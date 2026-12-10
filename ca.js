@@ -633,7 +633,6 @@ function initializeStage2() {
     recreateWorld();
 
     updateSpeed();
-    togglePlayPause();
 }
 
 // This forces us to wait for all images to load, not just all HTML.
