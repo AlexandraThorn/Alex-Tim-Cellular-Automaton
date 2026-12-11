@@ -45,6 +45,14 @@ elements = {
         hidden: true,
     },
 
+    'wall': {
+        textFgColor: 'white',
+        textBgColor: 'black',
+        draw: function(data, px, py) {
+            drawSolid('black', px, py);
+        },
+    },
+
     'quiescent': {
         textFgColor: 'black',
         textBgColor: '#aaa',
@@ -77,7 +85,7 @@ elements = {
             drawSolid('#8a8', px, py);
         },
         act: function(me) {
-            if (Math.random() < 0.1) {
+            if (Math.random() < 0.17) {
                 set(me.pos, make('quiescent'));
             }
         },
