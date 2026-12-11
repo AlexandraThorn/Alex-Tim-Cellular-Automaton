@@ -105,6 +105,7 @@ function dirsEqual(dir1, dir2) {
 }
 
 const cardinalDirs = [north, east, south, west];
+const allDirs = [north, northeast, east, southeast, south, southwest, west, northwest];
 
 // Rotations and reflections.
 //
@@ -633,7 +634,6 @@ function initializeStage2() {
     recreateWorld();
 
     updateSpeed();
-    togglePlayPause();
 }
 
 // This forces us to wait for all images to load, not just all HTML.

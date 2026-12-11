@@ -32,7 +32,9 @@
       }
 
       #inspector {
+          margin: 0.5em;
           font-family: monospace;
+          min-height: 3em; /* don't make page size jump around */
       }
     </style>
   </head>
@@ -61,7 +63,7 @@
       </button>
       <span id="error"></span>
       <br>
-      <span id="inspector"></span>
+      <div id="inspector"></div>
     </div>
     <script src="ca.js"></script>
   </body>
