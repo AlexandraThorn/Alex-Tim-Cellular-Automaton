@@ -54,7 +54,7 @@ elements = {
     },
 
     // Makes thick walls even if you draw a gappy line (nice for making mazes)
-    'spread': {
+    'wall': {
         textFgColor: 'white',
         textBgColor: 'black',
         initialize: function(data) {
@@ -69,7 +69,7 @@ elements = {
 
                 const edge = look(me.pos, r(south));
                 if (edge.data.type == 'air') {
-                    set(edge.pos, {type: 'spread', remaining: me.data.remaining - 1});
+                    set(edge.pos, {type: 'wall', remaining: me.data.remaining - 1});
                 }
             }
             me.data.remaining = 0;
@@ -134,6 +134,24 @@ elements = {
                     return;
                 }
             }
+        },
+    },
+
+    // Burns away huegene
+    'burn': {
+        textFgColor: 'red',
+        textBgColor: 'black',
+        draw: function(data, px, py) {
+            drawSolid('red', px, py);
+        },
+        act: function(me) {
+            for (const dir of allDirs) {
+                const found = look(me.pos, dir);
+                if (found.data.type == 'huegene') {
+                    set(found.pos, make('burn'));
+                }
+            }
+            set(me.pos, make('air'));
         },
     },
 };
