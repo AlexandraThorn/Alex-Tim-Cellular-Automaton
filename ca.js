@@ -104,7 +104,10 @@ function dirsEqual(dir1, dir2) {
     return (dir1[0] === dir2[0]) && (dir1[1] === dir2[1]);
 }
 
+// All four cardinal directions, starting with north and going clockwise.
 const cardinalDirs = [north, east, south, west];
+
+// All eight directions, starting with north and going clockwise.
 const allDirs = [north, northeast, east, southeast, south, southwest, west, northwest];
 
 // Rotations and reflections.
