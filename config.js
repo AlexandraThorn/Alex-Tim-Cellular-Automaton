@@ -53,91 +53,26 @@ elements = {
         },
     },
 
-    // Makes thick walls even if you draw a gappy line (nice for making mazes)
-    'wall': {
-        textFgColor: 'white',
-        textBgColor: 'black',
-        initialize: function(data) {
-            data.remaining = 4;
-        },
+    // Regrows quickly, in all directions.
+    'grow': {
+        textFgColor: 'black',
+        textBgColor: 'green',
         draw: function(data, px, py) {
-            drawSolid('black', px, py);
+            drawSolid('green', px, py);
         },
         act: function(me) {
-            for (const r of randomRotateQuarterAll()) {
-                if (me.data.remaining <= 0) return;
-
-                const edge = look(me.pos, r(south));
-                if (edge.data.type == 'air') {
-                    set(edge.pos, {type: 'wall', remaining: me.data.remaining - 1});
-                }
-            }
-            me.data.remaining = 0;
-        },
-    },
-
-    // The basic idea for Huegene comes from Dave Ackley, although this one
-    // works a little differently.
-    'huegene': {
-        textFgColor: 'white',
-        textBgColor: 'purple',
-        initialize: function(data) {
-            data.h = Math.random();
-            data.s = Math.random() * 0.8 + 0.2;
-            data.v = Math.random() * 0.7 + 0.2;
-            data.mut = Math.random()/30;
-        },
-        draw: function(data, px, py) {
-            drawSolid(hsv2rgb(data.h, data.s, data.v), px, py);
-        },
-        act: function(me) {
-            // Get a "mutated" version of the property. (Not actually
-            // mutating the data structure.)
-            function mutatedProperty(data, prop) {
-                // Add or subtract, within a range of size data.mut
-                const factor = Math.random() * data.mut - data.mut/2;
-                const modified = data[prop] + factor;
-
-                if (prop == 'h') {
-                    // Allow hue to wrap around
-                    return (modified + 2) % 1;
-                } else {
-                    // Clamp other values to [0, 1]
-                    return Math.min(1, Math.max(0, modified));
-                }
-            }
-
-            // Fields that can be "mutated"
-            const mutables = ["h", "s", "v", "mut"];
-
-            // Make a shallow copy of data with some attributes "mutated".
-            function makeChild(data) {
-                const child = {};
-                for (const [k, v] of Object.entries(data)) {
-                    if (mutables.indexOf(k) > -1) {
-                        child[k] = mutatedProperty(data, k);
-                    } else {
-                        child[k] = v;
-                    }
-                }
-                child.mut = Math.max(0.01, child.mut);
-                return child;
-            }
-
-            // Expand into air, "mutating" slightly.
             var r = randomRotateQuarter();
             const edge = look(me.pos, r(south));
-            // Can't grow if too mutated
-            if (me.data.mut < 0.15) {
-                if (edge.data.type == 'air') {
-                    set(edge.pos, makeChild(me.data));
-                    return;
-                }
+            if (edge.data.type === 'air') {
+                set(edge.pos, make('grow'));
             }
         },
     },
 
-    // Burns away huegene
+    // Burns away `grow`, but preferentially from the north down to
+    // south. Tries burning everything it's in contact with on every
+    // tick, but has a good chance of stopping each time it
+    // progresses around the compass.
     'burn': {
         textFgColor: 'red',
         textBgColor: 'black',
@@ -145,10 +80,15 @@ elements = {
             drawSolid('red', px, py);
         },
         act: function(me) {
+            let r = randomHorizontal();
+            // Start burning from the top
             for (const dir of allDirs) {
-                const found = look(me.pos, dir);
-                if (found.data.type == 'huegene') {
+                const found = look(me.pos, r(dir));
+                if (found.data.type == 'grow') {
                     set(found.pos, make('burn'));
+                    if (Math.random() < 0.93) {
+                        break;
+                    }
                 }
             }
             set(me.pos, make('air'));
@@ -157,6 +97,6 @@ elements = {
 };
 
 // This is the element to use when clearing the world (or initializing it).
-clearElement = 'air';
+clearElement = 'grow';
 // This is the element to have selected for drawing, by default.
-defaultSelection = 'huegene';
+defaultSelection = 'burn';
